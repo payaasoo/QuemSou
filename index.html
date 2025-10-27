@@ -2,30 +2,112 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <title>Surpresa</title>
+  <title>Verificação</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
-    html,body{
-      height:100%;
-      margin:0;
-      background:#111;
+    :root{
+      --bg:#f2f3f7;
+      --card:#fff;
+      --accent:#1f8e3a; /* verde próximo ao reCAPTCHA */
+      --text:#202124;
+      --muted:#6b6f76;
+      --border:#e6e9ee;
+      --shadow: 0 6px 18px rgba(32,33,36,0.08);
     }
-    #scareScreen{
-      position:fixed;
-      inset:0;
+    html,body{height:100%;margin:0;background:var(--bg);font-family:Roboto,Inter,Arial,Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}
+    .card{
+      width:370px;
+      background:var(--card);
+      border-radius:12px;
+      box-shadow:var(--shadow);
+      padding:18px;
+      box-sizing:border-box;
+      color:var(--text);
+      position:relative;
+    }
+    .title{font-size:16px;font-weight:600;margin-bottom:6px}
+    .desc{font-size:13px;color:var(--muted);margin-bottom:14px}
+    .captcha-row{
       display:flex;
+      gap:12px;
       align-items:center;
-      justify-content:center;
-      background:#000;
-      z-index:9999;
+      padding:12px;
+      border:1px solid var(--border);
+      border-radius:8px;
+      background:#fafafa;
+      cursor:pointer;
+      user-select:none;
     }
-    #scareScreen img{
-      max-width:100%;
-      max-height:100%;
-      object-fit:contain;
+    .checkbox{
+      width:26px;height:26px;border-radius:6px;border:2px solid #cfd6dc;display:flex;align-items:center;justify-content:center;background:#fff;flex:0 0 26px;
+      transition:all .18s ease;
     }
+    .checkbox.checked{
+      background:linear-gradient(180deg,#eaf7ed,#dff3e6);
+      border-color:var(--accent);
+      box-shadow: 0 0 0 4px rgba(31,142,58,0.08) inset;
+    }
+    .check-icon{width:16px;height:16px;opacity:0;transform:scale(.85);transition:all .18s ease;display:block;color:var(--accent)}
+    .checkbox.checked .check-icon{opacity:1;transform:scale(1)}
+    .captcha-label{font-size:14px}
+    .captcha-sub{font-size:12px;color:var(--muted);margin-top:4px}
+    .verify-btn{
+      margin-top:12px;
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:none;
+      background:var(--accent);
+      color:#fff;
+      font-weight:600;
+      font-size:15px;
+      cursor:pointer;
+    }
+    .verify-btn[disabled]{opacity:.6;cursor:not-allowed}
+    .badge{
+      display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;margin-top:12px;background:#fff;border:1px solid var(--border);font-size:12px;color:var(--muted);
+    }
+    .badge .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 6px rgba(31,142,58,0.08)}
+    /* scare screen */
+    #scareScreen{
+      position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000;z-index:9999;
+    }
+    #scareScreen img{max-width:100%;max-height:100%;object-fit:contain}
+    /* small footer badge (discreto) */
+    .small-badge{position:fixed;right:12px;bottom:12px;background:#fff;padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:11px;color:var(--muted);box-shadow:0 6px 18px rgba(32,33,36,0.06)}
+    /* focus accessibility */
+    .captcha-row:focus, .checkbox:focus, .verify-btn:focus { outline:3px solid rgba(31,142,58,0.12); outline-offset:2px; }
   </style>
 </head>
 <body>
+  <div class="card" role="main" aria-labelledby="t1" aria-describedby="d1">
+    <div id="t1" class="title">Verificação de segurança</div>
+    <div id="d1" class="desc">Complete a verificação para acessar o conteúdo.</div>
+
+    <div id="captchaRow" class="captcha-row" tabindex="0" role="group" aria-label="captcha falso">
+      <div id="checkbox" class="checkbox" role="checkbox" aria-checked="false" tabindex="0">
+        <!-- ícone de check -->
+        <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+          <path d="M20 6L9 17l-5-5"></path>
+        </svg>
+      </div>
+
+      <div style="flex:1">
+        <div class="captcha-label">Não sou um robô</div>
+        <div class="captcha-sub">Marque a caixa e clique em <strong>Verificar</strong></div>
+      </div>
+    </div>
+
+    <button id="verifyBtn" class="verify-btn" disabled>Verificar</button>
+
+    <div class="badge" aria-hidden="true">
+      <div class="dot" aria-hidden="true"></div>
+      <div>
+        Protegido — verificação automática
+      </div>
+    </div>
+  </div>
+
   <div id="scareScreen" role="dialog" aria-hidden="true">
     <img id="scareImg" src="susto.jpg" alt="susto">
   </div>
@@ -34,26 +116,79 @@
     <source src="susto.mp3" type="audio/mpeg">
   </audio>
 
+  <div class="small-badge" aria-hidden="true">Verificação</div>
+
   <script>
+    const checkbox = document.getElementById('checkbox');
+    const captchaRow = document.getElementById('captchaRow');
+    const verifyBtn = document.getElementById('verifyBtn');
     const screen = document.getElementById('scareScreen');
     const audio = document.getElementById('scareAudio');
 
+    let checked = false;
+
+    function setChecked(val) {
+      checked = !!val;
+      checkbox.classList.toggle('checked', checked);
+      checkbox.setAttribute('aria-checked', checked ? 'true' : 'false');
+      verifyBtn.disabled = !checked;
+    }
+
+    // clique na checkbox
+    checkbox.addEventListener('click', (e) => {
+      setChecked(!checked);
+      e.stopPropagation();
+    });
+
+    // permitir clicar na linha inteira
+    captchaRow.addEventListener('click', () => {
+      setChecked(!checked);
+    });
+
+    // teclado para acessibilidade
+    checkbox.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setChecked(!checked); }
+    });
+    captchaRow.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setChecked(!checked); }
+    });
+
+    // função que executa o susto
     function scare() {
       screen.style.display = 'flex';
       screen.setAttribute('aria-hidden', 'false');
       audio.currentTime = 0;
-      audio.play().catch(()=>{});
+      audio.play().catch(()=>{ /* se algo falhar, ignora */ });
       setTimeout(() => {
         screen.style.display = 'none';
         screen.setAttribute('aria-hidden', 'true');
       }, 2200);
     }
 
-    // executa automaticamente após 2 segundos do carregamento
-    window.addEventListener('load', () => {
+    // clique em verificar: interação do usuário; libera áudio
+    verifyBtn.addEventListener('click', () => {
+      verifyBtn.textContent = 'Verificando...';
+      verifyBtn.disabled = true;
       setTimeout(() => {
         scare();
-      }, 2000);
+        verifyBtn.textContent = 'Verificar';
+        setChecked(false); // reset opcional
+      }, 2000); // 2 segundos de atraso antes do susto
+    });
+
+    // suportar Enter para ativar o botão
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !verifyBtn.disabled) {
+        e.preventDefault();
+        verifyBtn.click();
+      }
+    });
+
+    // fecha o scare ao clicar e pausa áudio
+    screen.addEventListener('click', () => {
+      screen.style.display = 'none';
+      screen.setAttribute('aria-hidden', 'true');
+      audio.pause();
     });
   </script>
 </body>
