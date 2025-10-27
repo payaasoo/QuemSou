@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Clique aqui</title>
+  <style>
+    html,body{height:100%;margin:0;font-family:Arial,Helvetica,sans-serif}
+    #cover{display:flex;align-items:center;justify-content:center;height:100%;background:#111;color:#fff}
+    #btn{padding:20px 30px;font-size:20px;border:none;border-radius:8px;cursor:pointer}
+    #scareScreen{
+      position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+      background:#000;z-index:9999;
+    }
+    #scareScreen img{max-width:100%;max-height:100%;object-fit:contain}
+  </style>
+</head>
+<body>
+  <div id="cover">
+    <button id="btn">Clique aqui</button>
+  </div>
+
+  <div id="scareScreen" role="dialog" aria-hidden="true">
+    <img id="scareImg" src="susto.jpg" alt="susto">
+  </div>
+
+  <audio id="scareAudio" preload="auto">
+    <source src="susto.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    const btn = document.getElementById('btn');
+    const screen = document.getElementById('scareScreen');
+    const audio = document.getElementById('scareAudio');
+
+    btn.addEventListener('click', () => {
+      screen.style.display = 'flex';
+      screen.setAttribute('aria-hidden', 'false');
+      audio.currentTime = 0;
+      audio.play().catch(()=>{});
+      setTimeout(() => {
+        screen.style.display = 'none';
+        screen.setAttribute('aria-hidden', 'true');
+      }, 2200);
+    });
+
+    screen.addEventListener('click', () => {
+      screen.style.display = 'none';
+      screen.setAttribute('aria-hidden', 'true');
+      audio.pause();
+    });
+  </script>
+</body>
+</html>
